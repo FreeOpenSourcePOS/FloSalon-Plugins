@@ -17,13 +17,13 @@ const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 const pem = (key) => key.export({ type: 'pkcs8', format: 'pem' }).toString();
 let runs = 0;
 
-function prepare({ tag = 'tax-pack-salon-in-v1.0.0', packsDirectory = packs, key = pem(privateKey), existing = [] } = {}) {
+function prepare({ tag = 'tax-pack-salon-in-v1.0.0', packsDirectory = packs, key = pem(privateKey), trusted = publicKey, existing = [] } = {}) {
   const directory = path.join(root, String(runs += 1));
   fs.mkdirSync(directory);
   const existingCatalogPath = path.join(directory, 'previous.json');
   fs.writeFileSync(existingCatalogPath, JSON.stringify({ schemaVersion: 1, packs: existing }));
   const outputDirectory = path.join(directory, 'output');
-  return { outputDirectory, ...prepareRelease({ tag, packsDirectory, outputDirectory, existingCatalogPath, signingKeyValue: key }) };
+  return { outputDirectory, ...prepareRelease({ tag, packsDirectory, outputDirectory, existingCatalogPath, signingKeyValue: key, ...(trusted && { trustedPublicKey: trusted }) }) };
 }
 
 test('signs and hashes the exact source bytes', () => {
@@ -36,6 +36,14 @@ test('signs and hashes the exact source bytes', () => {
   bytes[bytes.length - 3] ^= 1;
   assert.equal(crypto.verify(null, bytes, publicKey, signature), false);
   assert.match(result.entry.downloadUrl, /^https:\/\/github\.com\/FreeOpenSourcePOS\/FloSalon-Plugins\/releases\/download\/tax-pack-salon-in-v1\.0\.0\//);
+});
+
+test('refuses a key that FloSalon does not trust, and writes nothing', () => {
+  const other = crypto.generateKeyPairSync('ed25519').publicKey;
+  assert.throws(() => prepare({ trusted: other }), /does not match/);
+  assert.equal(fs.existsSync(path.join(root, String(runs), 'output')), false);
+  // By default the key in this repository counts, which a throwaway key never matches.
+  assert.throws(() => prepare({ trusted: null, key: pem(crypto.generateKeyPairSync('ed25519').privateKey) }), /does not match/);
 });
 
 test('the version in the tag picks between two versions of a pack', () => {

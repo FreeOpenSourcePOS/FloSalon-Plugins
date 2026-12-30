@@ -4,7 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createHash, createPrivateKey, sign } = require('crypto');
+const { createHash, createPrivateKey, sign, verify } = require('crypto');
 const { validatePack } = require('./validate-packs.cjs');
 
 const REPOSITORY = 'FreeOpenSourcePOS/FloSalon-Plugins';
@@ -71,12 +71,17 @@ function prepareRelease({
   outputDirectory,
   existingCatalogPath,
   signingKeyValue,
+  trustedPublicKey = fs.readFileSync(path.join(__dirname, 'trusted-public-key.pem'), 'utf8'),
   generatedAt = new Date().toISOString(),
 }) {
   const { pack, artifactJson } = readPackForTag(tag, packsDirectory);
   const signingKey = loadSigningKey(signingKeyValue);
   const digest = createHash('sha256').update(artifactJson, 'utf8').digest('hex');
-  const signature = sign(null, Buffer.from(artifactJson, 'utf8'), signingKey).toString('base64');
+  const signatureBytes = sign(null, Buffer.from(artifactJson, 'utf8'), signingKey);
+  if (!verify(null, Buffer.from(artifactJson, 'utf8'), trustedPublicKey, signatureBytes)) {
+    throw new Error('TAX_PACK_SIGNING_KEY does not match trusted-public-key.pem, so FloSalon would refuse this pack');
+  }
+  const signature = signatureBytes.toString('base64');
   const packAssetName = `${pack.id}-v${pack.version}.json`;
   const signatureAssetName = `${packAssetName}.sig`;
   const releaseBaseUrl = `https://github.com/${REPOSITORY}/releases/download/${tag}`;
