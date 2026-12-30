@@ -81,8 +81,8 @@ published release. FloSalon reads
 `https://github.com/FreeOpenSourcePOS/FloSalon-Plugins/releases/latest/download/catalog.json`.
 
 A maintainer must first add a repository secret named `TAX_PACK_SIGNING_KEY`: the Ed25519 private
-key (PKCS#8, PEM or base64) that matches the public key in FloSalon's
-`main/tax-packs/trusted-signing-key.ts`. Never commit that key or share it anywhere else.
+key (PKCS#8, PEM or base64) that matches `scripts/tax-packs/trusted-public-key.pem`, which is also the
+public key in FloSalon's `main/tax-packs/trusted-signing-key.ts`. A release stops if it does not match. Never commit that key or share it anywhere else.
 
 ## License
 
